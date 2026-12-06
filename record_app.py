@@ -1,6 +1,6 @@
 import sqlite3
 from dataclasses import dataclass
-from typing import List, Optional, Tuple
+from typing import List, Tuple
 import pandas as pd
 import streamlit as st
 
@@ -174,7 +174,6 @@ class RecordDB:
                 INSERT INTO Журнал_выступлений (id_мероприятия, id_спортсмена, результат, очки)
                 VALUES (?, ?, ?, ?)
             """, (id_event, id_athlete, result_val, points))
-            # Пересчёт мест в рамках мероприятия по убыванию очков
             rows = c.execute("""
                 SELECT id_выступления FROM Журнал_выступлений
                 WHERE id_мероприятия = ? ORDER BY очки DESC, id_выступления ASC
@@ -236,13 +235,72 @@ class CompetitionController:
 
 
 # ==============================================================================
-# 4. ВЕБ-ИНТЕРФЕЙС STREAMLIT
+# 4. УНИКАЛЬНЫЙ ТЁМНЫЙ СПОРТИВНЫЙ ИНТЕРФЕЙС (DARK NAVY + EMERALD ACCENT)
 # ==============================================================================
 st.set_page_config(
-    page_title="АИС «Рекорд-Спорт» — ЦСП «Рекорд»",
-    page_icon="🏆",
-    layout="wide"
+    page_title="RECORD SPORT | ЦСП «Рекорд»",
+    page_icon="⚡",
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
+
+# Пользовательский CSS для тёмного спортивного оформления с боковой навигацией
+st.markdown("""
+<style>
+    .stApp {
+        background-color: #0B1120;
+        color: #F1F5F9;
+    }
+    section[data-testid="stSidebar"] {
+        background-color: #111827;
+        border-right: 1px solid #1E293B;
+    }
+    .hero-banner {
+        background: linear-gradient(135deg, #064E3B 0%, #0F172A 100%);
+        border: 1px solid #10B981;
+        border-radius: 12px;
+        padding: 20px 26px;
+        margin-bottom: 22px;
+    }
+    .hero-title {
+        font-size: 26px;
+        font-weight: 800;
+        color: #ECFDF5;
+        margin: 0;
+        letter-spacing: 0.5px;
+    }
+    .hero-sub {
+        font-size: 14px;
+        color: #A7F3D0;
+        margin-top: 6px;
+    }
+    div[data-testid="stMetric"] {
+        background-color: #1E293B;
+        border: 1px solid #334155;
+        border-left: 4px solid #10B981;
+        padding: 14px 18px;
+        border-radius: 10px;
+    }
+    div[data-testid="stMetricLabel"] {
+        color: #94A3B8 !important;
+        font-size: 13px !important;
+    }
+    div[data-testid="stMetricValue"] {
+        color: #34D399 !important;
+        font-weight: 700 !important;
+    }
+    .stButton > button[kind="primary"] {
+        background-color: #10B981 !important;
+        color: #064E3B !important;
+        font-weight: 700 !important;
+        border: none !important;
+        border-radius: 8px !important;
+    }
+    .stButton > button[kind="primary"]:hover {
+        background-color: #34D399 !important;
+    }
+</style>
+""", unsafe_allow_html=True)
 
 @st.cache_resource
 def init_system():
@@ -253,119 +311,145 @@ def init_system():
 
 db, ctrl = init_system()
 
-st.title("🏆 АИС «Рекорд-Спорт» — ЦСП «Рекорд» (г. Краснодар)")
-st.caption("Учёт спортивных мероприятий, ведение справочников НСИ и автоматический расчёт результатов выступлений")
+# Боковое меню навигации вместо верхних вкладок
+with st.sidebar:
+    st.markdown("## ⚡ RECORD SPORT")
+    st.caption("Центр спортивной подготовки «Рекорд» (г. Краснодар)")
+    st.divider()
+    page = st.radio(
+        "РАЗДЕЛЫ СИСТЕМЫ",
+        [
+            "⏱️ Журнал выступлений",
+            "🏟️ База спортсменов и арен",
+            "🏆 Протоколы и аналитика"
+        ]
+    )
+    st.divider()
+    st.info("Автоматический расчёт рейтинговых очков Pᵢ и ранжирование призовых мест в реальном времени.")
 
-tab_journal, tab_refs, tab_reports = st.tabs([
-    "📋 Журнал учёта выступлений",
-    "🗂️ Справочники (Спортсмены, Виды спорта, Стадионы)",
-    "📊 Итоговые протоколы и справки"
-])
+# Верхний фирменный баннер
+st.markdown("""
+<div class="hero-banner">
+    <div class="hero-title">⚡ АИС «РЕКОРД-СПОРТ» — СУДЕЙСКИЙ ПОРТАЛ</div>
+    <div class="hero-sub">Центр спортивной подготовки «Рекорд» • Учёт соревнований, нормативов и спортивных достижений</div>
+</div>
+""", unsafe_allow_html=True)
 
-with tab_journal:
-    st.subheader("Фиксация нового результата выступления")
-
+if page == "⏱️ Журнал выступлений":
     events = db.get_events()
     athletes = db.get_athletes()
 
-    event_map = {f"{e.title} ({e.event_date} — {e.stadium_name})": e for e in events}
-    athlete_map = {f"{a.code} — {a.fio} ({a.rank})": a for a in athletes}
+    event_map = {f"{e.title} ({e.event_date})": e for e in events}
+    athlete_map = {f"[{a.code}] {a.fio} — {a.rank}": a for a in athletes}
 
-    col1, col2, col3 = st.columns([2.2, 2.0, 1.0])
-    with col1:
-        sel_event_label = st.selectbox("Спортивное мероприятие", list(event_map.keys()))
+    left_col, right_col = st.columns([1.15, 1.85], gap="large")
+
+    with left_col:
+        st.subheader("📝 Регистрация результата")
+        sel_event_label = st.selectbox("Соревнование", list(event_map.keys()))
         sel_event = event_map[sel_event_label]
-    with col2:
-        sel_athlete_label = st.selectbox("Допущенный спортсмен", list(athlete_map.keys()))
-        sel_athlete = athlete_map[sel_athlete_label]
-    with col3:
-        st.text_input("Единица изм.", value=f"{sel_event.unit} ({sel_event.eval_type})", disabled=True)
 
-    col4, col5, col6, col7 = st.columns([1.2, 1.0, 1.2, 1.3])
-    with col4:
+        st.caption(f"📍 Площадка: **{sel_event.stadium_name}** | Критерий: **{sel_event.eval_type}**")
+
+        sel_athlete_label = st.selectbox("Спортсмен", list(athlete_map.keys()))
+        sel_athlete = athlete_map[sel_athlete_label]
+
         default_val = round(sel_event.base_norm * 0.98, 2)
-        res_val = st.number_input(f"Физический результат ({sel_event.unit})", min_value=0.01, value=default_val, step=0.05)
-    with col5:
-        st.metric("Базовый норматив", f"{sel_event.base_norm:.2f} {sel_event.unit}")
-    with col6:
+        res_val = st.number_input(
+            f"Зафиксированный результат ({sel_event.unit})",
+            min_value=0.01,
+            value=default_val,
+            step=0.05
+        )
+
+        m_a, m_b = st.columns(2)
+        m_a.metric("Норматив", f"{sel_event.base_norm:.2f} {sel_event.unit}")
         preview_pts = ctrl.calc_points(res_val, sel_event.base_norm, sel_event.eval_type)
-        st.metric("Рейтинговые очки (авто)", f"{preview_pts:.2f} балл.")
-    with col7:
+        m_b.metric("Очки Pᵢ", f"{preview_pts:.2f}")
+
         st.write("")
-        st.write("")
-        if st.button("➕ Записать в журнал", type="primary", use_container_width=True):
+        if st.button("✔ Зафиксировать в протоколе", type="primary", use_container_width=True):
             try:
                 pts = ctrl.register_performance(sel_event, sel_athlete, res_val)
-                st.success(f"Результат сохранён! Начислено {pts:.2f} баллов, таблица мест пересчитана.")
+                st.success(f"Запись добавлена! Начислено {pts:.2f} балл.")
             except Exception as e:
-                st.error(f"Ошибка валидации: {e}")
+                st.error(f"Ошибка: {e}")
 
-    st.divider()
-    st.subheader(f"Текущий протокол выступлений: {sel_event.title}")
-    prot_rows = db.get_event_protocol(sel_event.id_event)
-    df_prot = pd.DataFrame(
-        prot_rows,
-        columns=["Место", "Таб. код", "ФИО спортсмена", "Разряд", "Результат", "Очки", "Норматив", "Статус"]
-    )
-    st.dataframe(df_prot, use_container_width=True, hide_index=True)
+    with right_col:
+        st.subheader(f"📋 Текущий протокол: {sel_event.title}")
+        prot_rows = db.get_event_protocol(sel_event.id_event)
+        df_prot = pd.DataFrame(
+            prot_rows,
+            columns=["Место", "Код", "ФИО спортсмена", "Разряд", "Результат", "Очки", "Норматив", "Статус"]
+        )
+        st.dataframe(df_prot, use_container_width=True, hide_index=True, height=380)
 
-with tab_refs:
-    c1, c2 = st.columns(2)
+elif page == "🏟️ База спортсменов и арен":
+    st.subheader("👥 Реестр спортсменов ЦСП «Рекорд»")
+    athletes = db.get_athletes()
+    df_ath = pd.DataFrame([
+        {
+            "Таб. код": a.code,
+            "ФИО спортсмена": a.fio,
+            "Год рождения": a.birth_year,
+            "Спортивный разряд": a.rank,
+            "Мед. допуск": "✅ Допущен" if a.med_ok else "❌ Нет допуска"
+        } for a in athletes
+    ])
+    st.dataframe(df_ath, use_container_width=True, hide_index=True)
+
+    c1, c2 = st.columns(2, gap="large")
     with c1:
-        st.subheader("Список видов спорта")
+        st.subheader("🏃 Виды спорта и нормативы")
         df_sp = pd.DataFrame([
             {
                 "ID": s.id_sport,
-                "Вид спорта / дисциплина": s.name,
+                "Дисциплина": s.name,
                 "Ед. изм.": s.unit,
-                "Базовый норматив": s.base_norm,
-                "Критерий оценки": s.eval_type
+                "Норматив": s.base_norm,
+                "Модель расчёта": s.eval_type
             } for s in db.get_sports()
         ])
         st.dataframe(df_sp, use_container_width=True, hide_index=True)
 
-        st.subheader("Список стадионов")
+    with c2:
+        st.subheader("🏟️ Спортивные объекты (стадионы)")
         df_st = pd.DataFrame([
             {
                 "ID": st_item.id_stadium,
-                "Наименование стадиона": st_item.name,
+                "Объект": st_item.name,
                 "Адрес": st_item.address,
-                "Вместимость, чел.": st_item.capacity
+                "Вместимость": st_item.capacity
             } for st_item in db.get_stadiums()
         ])
         st.dataframe(df_st, use_container_width=True, hide_index=True)
 
-    with c2:
-        st.subheader("Список спортсменов")
-        df_ath = pd.DataFrame([
-            {
-                "Код": a.code,
-                "ФИО спортсмена": a.fio,
-                "Год рожд.": a.birth_year,
-                "Разряд": a.rank,
-                "Медопуск": "Допущен" if a.med_ok else "Нет"
-            } for a in athletes
-        ])
-        st.dataframe(df_ath, use_container_width=True, hide_index=True)
-
-with tab_reports:
-    st.subheader("Сводный рейтинг спортсменов ЦСП «Рекорд»")
+elif page == "🏆 Протоколы и аналитика":
     rat_rows = db.get_overall_rating()
     df_rat = pd.DataFrame(
         rat_rows,
-        columns=["Таб. код", "ФИО спортсмена", "Разряд", "Кол-во стартов", "Сумма очков", "Средний балл"]
+        columns=["Таб. код", "ФИО спортсмена", "Разряд", "Стартов", "Сумма очков", "Средний балл"]
     )
-    st.dataframe(df_rat, use_container_width=True, hide_index=True)
 
-    m1, m2, m3 = st.columns(3)
-    m1.metric("Всего выступлений в БД", int(df_rat["Кол-во стартов"].sum()))
-    m2.metric("Участников в рейтинге", len(df_rat))
-    m3.metric("Лучший суммарный балл", f"{df_rat['Сумма очков'].max():.2f}")
+    k1, k2, k3 = st.columns(3)
+    k1.metric("Всего стартов в базе", int(df_rat["Стартов"].sum()))
+    k2.metric("Активных спортсменов", len(df_rat))
+    k3.metric("Лидер рейтинга (очки)", f"{df_rat['Сумма очков'].max():.2f}")
 
-    csv_data = df_rat.to_csv(index=False).encode("utf-8-sig")
-    st.download_button(
-        label="📥 Скачать сводный протокол (CSV для Excel)",
-        data=csv_data,
-        file_name="protokol_record_sport.csv",
-        mime="text/csv"
-    )
+    st.write("")
+    col_tbl, col_chart = st.columns([1.4, 1.0], gap="large")
+    with col_tbl:
+        st.subheader("🏅 Общий зачёт спортсменов")
+        st.dataframe(df_rat, use_container_width=True, hide_index=True)
+        csv_data = df_rat.to_csv(index=False).encode("utf-8-sig")
+        st.download_button(
+            label="📥 Экспортировать протокол в CSV",
+            data=csv_data,
+            file_name="protokol_record_sport.csv",
+            mime="text/csv"
+        )
+
+    with col_chart:
+        st.subheader("📈 Диаграмма суммарных очков")
+        chart_df = df_rat.set_index("ФИО спортсмена")[["Сумма очков"]]
+        st.bar_chart(chart_df, color="#10B981")
