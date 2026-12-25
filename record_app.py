@@ -1,3 +1,4 @@
+import random
 import sqlite3
 from dataclasses import dataclass
 from typing import List, Tuple
@@ -50,7 +51,7 @@ class EventItem:
 
 
 # ==============================================================================
-# 2. СЛОЙ ДОСТУПА К БАЗЕ ДАННЫХ (SQLite 3, 3НФ)
+# 2. СЛОЙ ДОСТУПА К БАЗЕ ДАННЫХ (SQLite 3, 3НФ, 1000 записей)
 # ==============================================================================
 class RecordDB:
     def __init__(self, db_path: str = "record_sport.db"):
@@ -108,37 +109,80 @@ class RecordDB:
             );
             """)
 
-    def seed_data(self):
+    def seed_data(self, target_records: int = 1000):
         with self._conn() as c:
-            if c.execute("SELECT COUNT(*) FROM Виды_спорта").fetchone()[0] > 0:
-                return
-            c.executescript("""
-            INSERT INTO Виды_спорта (наименование, ед_измерения, базовый_норматив, тип_оценки) VALUES
-                ('Лёгкая атлетика (бег 100 м)', 'с', 11.20, 'МинВремя'),
-                ('Плавание (100 м вольный стиль)', 'с', 54.00, 'МинВремя'),
-                ('Тяжёлая атлетика (рывок)', 'кг', 120.00, 'МаксРез'),
-                ('Лёгкая атлетика (прыжки в длину)', 'м', 7.40, 'МаксРез');
-            INSERT INTO Стадионы (наименование, адрес, вместимость) VALUES
-                ('Главный стадион «Рекорд»', 'г. Краснодар, ул. Спортивная, 1', 500),
-                ('Плавательный бассейн «Волна»', 'г. Краснодар, ул. Олимпийская, 12', 120),
-                ('Зал тяжёлой атлетики «Олимп»', 'г. Краснодар, ул. Спортивная, 3', 80);
-            INSERT INTO Спортсмены (табельный_код, фио, год_рождения, разряд, мед_допуск) VALUES
-                (201, 'Волков Артём Сергеевич', 2005, 'КМС', 1),
-                (202, 'Соколова Анна Дмитриевна', 2006, 'I разряд', 1),
-                (203, 'Морозов Максим Игоревич', 2004, 'МС', 1),
-                (204, 'Лебедева Дарья Алексеевна', 2007, 'II разряд', 1),
-                (205, 'Новиков Егор Владимирович', 2005, 'I разряд', 1);
-            INSERT INTO Мероприятия (название, дата_проведения, id_спорта, id_стадиона) VALUES
-                ('Весеннее первенство ЦСП по бегу 100 м', '2026-05-18', 1, 1),
-                ('Открытый кубок по плаванию 100 м', '2026-05-22', 2, 2),
-                ('Городской турнир по тяжёлой атлетике', '2026-05-25', 3, 3);
-            INSERT INTO Журнал_выступлений (id_мероприятия, id_спортсмена, результат, очки, место) VALUES
-                (1, 1, 11.05, 101.36, 1),
-                (1, 3, 11.18, 100.18, 2),
-                (1, 5, 11.45, 97.82, 3),
-                (1, 2, 11.80, 94.92, 4),
-                (2, 4, 55.20, 97.83, 1);
-            """)
+            if c.execute("SELECT COUNT(*) FROM Виды_спорта").fetchone()[0] == 0:
+                c.executescript("""
+                INSERT INTO Виды_спорта (наименование, ед_измерения, базовый_норматив, тип_оценки) VALUES
+                    ('Лёгкая атлетика (бег 100 м)', 'с', 11.20, 'МинВремя'),
+                    ('Плавание (100 м вольный стиль)', 'с', 54.00, 'МинВремя'),
+                    ('Тяжёлая атлетика (рывок)', 'кг', 120.00, 'МаксРез'),
+                    ('Лёгкая атлетика (прыжки в длину)', 'м', 7.40, 'МаксРез');
+                INSERT INTO Стадионы (наименование, адрес, вместимость) VALUES
+                    ('Главный стадион «Рекорд»', 'г. Краснодар, ул. Спортивная, 1', 500),
+                    ('Плавательный бассейн «Волна»', 'г. Краснодар, ул. Олимпийская, 12', 120),
+                    ('Зал тяжёлой атлетики «Олимп»', 'г. Краснодар, ул. Спортивная, 3', 80);
+                INSERT INTO Спортсмены (табельный_код, фио, год_рождения, разряд, мед_допуск) VALUES
+                    (201, 'Волков Артём Сергеевич', 2005, 'КМС', 1),
+                    (202, 'Соколова Анна Дмитриевна', 2006, 'I разряд', 1),
+                    (203, 'Морозов Максим Игоревич', 2004, 'МС', 1),
+                    (204, 'Лебедева Дарья Алексеевна', 2007, 'II разряд', 1),
+                    (205, 'Новиков Егор Владимирович', 2005, 'I разряд', 1),
+                    (206, 'Орлова Полина Андреевна', 2006, 'КМС', 1),
+                    (207, 'Ковалёв Никита Романович', 2003, 'МС', 1),
+                    (208, 'Белова Ксения Олеговна', 2007, 'II разряд', 1),
+                    (209, 'Громов Денис Павлович', 2004, 'I разряд', 1),
+                    (210, 'Зайцева Виктория Игоревна', 2005, 'КМС', 1);
+                INSERT INTO Мероприятия (название, дата_проведения, id_спорта, id_стадиона) VALUES
+                    ('Весеннее первенство ЦСП по бегу 100 м', '2026-05-18', 1, 1),
+                    ('Открытый кубок по плаванию 100 м', '2026-05-22', 2, 2),
+                    ('Городской турнир по тяжёлой атлетике', '2026-05-25', 3, 3),
+                    ('Летний кубок по прыжкам в длину', '2026-06-14', 4, 1),
+                    ('Осеннее первенство ЦСП по бегу 100 м', '2026-09-12', 1, 1);
+                """)
+
+            current_count = c.execute("SELECT COUNT(*) FROM Журнал_выступлений").fetchone()[0]
+            if current_count < target_records:
+                needed = target_records - current_count
+                rng = random.Random(2026)
+                events_meta = c.execute("""
+                    SELECT m.id_мероприятия, v.базовый_норматив, v.тип_оценки
+                    FROM Мероприятия m
+                    JOIN Виды_спорта v ON m.id_спорта = v.id_спорта
+                """).fetchall()
+                athlete_ids = [r[0] for r in c.execute("SELECT id_спортсмена FROM Спортсмены").fetchall()]
+
+                batch = []
+                for _ in range(needed):
+                    ev_id, base_norm, eval_type = rng.choice(events_meta)
+                    ath_id = rng.choice(athlete_ids)
+                    # Реалистичный разброс вокруг базового норматива (±12%)
+                    res_val = round(base_norm * rng.uniform(0.88, 1.12), 2)
+                    if res_val <= 0:
+                        res_val = base_norm
+                    pts = CompetitionController.calc_points(res_val, base_norm, eval_type)
+                    batch.append((ev_id, ath_id, res_val, pts))
+
+                c.executemany("""
+                    INSERT INTO Журнал_выступлений (id_мероприятия, id_спортсмена, результат, очки)
+                    VALUES (?, ?, ?, ?)
+                """, batch)
+
+                # Пересчитываем места для всех мероприятий
+                for ev_id, _, _ in events_meta:
+                    rows = c.execute("""
+                        SELECT id_выступления FROM Журнал_выступлений
+                        WHERE id_мероприятия = ?
+                        ORDER BY очки DESC, id_выступления ASC
+                    """, (ev_id,)).fetchall()
+                    c.executemany(
+                        "UPDATE Журнал_выступлений SET место = ? WHERE id_выступления = ?",
+                        [(idx, r[0]) for idx, r in enumerate(rows, start=1)]
+                    )
+
+    def get_total_records(self) -> int:
+        with self._conn() as c:
+            return int(c.execute("SELECT COUNT(*) FROM Журнал_выступлений").fetchone()[0])
 
     def get_sports(self) -> List[SportType]:
         with self._conn() as c:
@@ -178,8 +222,10 @@ class RecordDB:
                 SELECT id_выступления FROM Журнал_выступлений
                 WHERE id_мероприятия = ? ORDER BY очки DESC, id_выступления ASC
             """, (id_event,)).fetchall()
-            for idx, (perf_id,) in enumerate(rows, start=1):
-                c.execute("UPDATE Журнал_выступлений SET место = ? WHERE id_выступления = ?", (idx, perf_id))
+            c.executemany(
+                "UPDATE Журнал_выступлений SET место = ? WHERE id_выступления = ?",
+                [(idx, r[0]) for idx, r in enumerate(rows, start=1)]
+            )
 
     def get_event_protocol(self, id_event: int) -> List[Tuple]:
         with self._conn() as c:
@@ -244,17 +290,10 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Пользовательский CSS для тёмного спортивного оформления с боковой навигацией
 st.markdown("""
 <style>
-    .stApp {
-        background-color: #0B1120;
-        color: #F1F5F9;
-    }
-    section[data-testid="stSidebar"] {
-        background-color: #111827;
-        border-right: 1px solid #1E293B;
-    }
+    .stApp { background-color: #0B1120; color: #F1F5F9; }
+    section[data-testid="stSidebar"] { background-color: #111827; border-right: 1px solid #1E293B; }
     .hero-banner {
         background: linear-gradient(135deg, #064E3B 0%, #0F172A 100%);
         border: 1px solid #10B981;
@@ -262,18 +301,8 @@ st.markdown("""
         padding: 20px 26px;
         margin-bottom: 22px;
     }
-    .hero-title {
-        font-size: 26px;
-        font-weight: 800;
-        color: #ECFDF5;
-        margin: 0;
-        letter-spacing: 0.5px;
-    }
-    .hero-sub {
-        font-size: 14px;
-        color: #A7F3D0;
-        margin-top: 6px;
-    }
+    .hero-title { font-size: 26px; font-weight: 800; color: #ECFDF5; margin: 0; letter-spacing: 0.5px; }
+    .hero-sub { font-size: 14px; color: #A7F3D0; margin-top: 6px; }
     div[data-testid="stMetric"] {
         background-color: #1E293B;
         border: 1px solid #334155;
@@ -281,14 +310,8 @@ st.markdown("""
         padding: 14px 18px;
         border-radius: 10px;
     }
-    div[data-testid="stMetricLabel"] {
-        color: #94A3B8 !important;
-        font-size: 13px !important;
-    }
-    div[data-testid="stMetricValue"] {
-        color: #34D399 !important;
-        font-weight: 700 !important;
-    }
+    div[data-testid="stMetricLabel"] { color: #94A3B8 !important; font-size: 13px !important; }
+    div[data-testid="stMetricValue"] { color: #34D399 !important; font-weight: 700 !important; }
     .stButton > button[kind="primary"] {
         background-color: #10B981 !important;
         color: #064E3B !important;
@@ -296,22 +319,20 @@ st.markdown("""
         border: none !important;
         border-radius: 8px !important;
     }
-    .stButton > button[kind="primary"]:hover {
-        background-color: #34D399 !important;
-    }
+    .stButton > button[kind="primary"]:hover { background-color: #34D399 !important; }
 </style>
 """, unsafe_allow_html=True)
 
 @st.cache_resource
 def init_system():
     db = RecordDB("record_sport.db")
-    db.seed_data()
+    db.seed_data(target_records=1000)
     ctrl = CompetitionController(db)
     return db, ctrl
 
 db, ctrl = init_system()
+total_records = db.get_total_records()
 
-# Боковое меню навигации вместо верхних вкладок
 with st.sidebar:
     st.markdown("## ⚡ RECORD SPORT")
     st.caption("Центр спортивной подготовки «Рекорд» (г. Краснодар)")
@@ -325,9 +346,9 @@ with st.sidebar:
         ]
     )
     st.divider()
+    st.metric("Записей в базе SQLite", f"{total_records:,}".replace(",", " "))
     st.info("Автоматический расчёт рейтинговых очков Pᵢ и ранжирование призовых мест в реальном времени.")
 
-# Верхний фирменный баннер
 st.markdown("""
 <div class="hero-banner">
     <div class="hero-title">⚡ АИС «РЕКОРД-СПОРТ» — СУДЕЙСКИЙ ПОРТАЛ</div>
@@ -372,6 +393,7 @@ if page == "⏱️ Журнал выступлений":
             try:
                 pts = ctrl.register_performance(sel_event, sel_athlete, res_val)
                 st.success(f"Запись добавлена! Начислено {pts:.2f} балл.")
+                st.rerun()
             except Exception as e:
                 st.error(f"Ошибка: {e}")
 
@@ -432,9 +454,9 @@ elif page == "🏆 Протоколы и аналитика":
     )
 
     k1, k2, k3 = st.columns(3)
-    k1.metric("Всего стартов в базе", int(df_rat["Стартов"].sum()))
+    k1.metric("Всего стартов в базе", f"{int(df_rat['Стартов'].sum()):,}".replace(",", " "))
     k2.metric("Активных спортсменов", len(df_rat))
-    k3.metric("Лидер рейтинга (очки)", f"{df_rat['Сумма очков'].max():.2f}")
+    k3.metric("Лидер рейтинга (очки)", f"{df_rat['Сумма очков'].max():,.2f}".replace(",", " "))
 
     st.write("")
     col_tbl, col_chart = st.columns([1.4, 1.0], gap="large")
